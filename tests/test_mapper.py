@@ -139,19 +139,66 @@ def test_crear_anuncio_normaliza_campos():
     assert anuncio.moneda == "CUP"
 
 
+def test_crear_anuncio_sin_url():
+    """Una fuente sin URL individual se mapea con url=None."""
+    datos = {
+        "fuente": "casasoasis",
+        "id_fuente": "casasoasis:20261108-abc123:42",
+        "fecha_captura": "2026-11-08",
+        "tipo_inmueble": "casa",
+        "tipo_inmueble_original": "Casa Independiente",
+    }
+
+    anuncio = crear_anuncio(datos)
+
+    assert anuncio.url is None
+    assert anuncio.fecha_captura == "2026-11-08"
+    assert anuncio.tipo_inmueble == "casa"
+    assert anuncio.tipo_inmueble_original == "Casa Independiente"
+
+
+def test_crear_anuncio_conserva_url():
+    """Si se proporciona URL, se conserva exactamente."""
+    datos = {
+        "fuente": "revolico",
+        "id_fuente": "12345",
+        "url": "https://www.revolico.com/item/casa-12345",
+        "fecha_captura": "2026-11-03T10:00:00Z",
+    }
+
+    anuncio = crear_anuncio(datos)
+
+    assert anuncio.url == "https://www.revolico.com/item/casa-12345"
+
+
+def test_crear_anuncio_tipo_original_ausente_es_none():
+    """Sin `tipo_inmueble_original` en el diccionario, queda en None."""
+    datos = {
+        "fuente": "gaos",
+        "id_fuente": "uuid-123",
+        "url": "https://gaos.app/properties/uuid-123",
+        "fecha_captura": "2026-11-03T10:00:00Z",
+        "tipo_inmueble": "casa",
+    }
+
+    anuncio = crear_anuncio(datos)
+
+    assert anuncio.tipo_inmueble_original is None
+
+
 def test_crear_anuncio_campo_obligatorio_ausente():
     """Falta un campo obligatorio → ValueError."""
     datos = {
         "fuente": "revolico",
         "id_fuente": "12345",
-        # falta url y fecha_captura
+        # falta fecha_captura; url ya es opcional
     }
 
     try:
         crear_anuncio(datos)
         assert False, "debería haber lanzado ValueError"
     except ValueError as e:
-        assert "url" in str(e) or "fecha_captura" in str(e)
+        assert "fecha_captura" in str(e)
 
 
 def test_crear_anuncio_no_es_dict():

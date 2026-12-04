@@ -21,7 +21,7 @@ class AnuncioInmobiliario:
     # --- Trazabilidad y fuente ---
     fuente: str
     id_fuente: str
-    url: str
+    url: Optional[str]
     fecha_captura: str
     fecha_publicacion: Optional[str] = None
     fecha_actualizacion: Optional[str] = None
@@ -35,6 +35,7 @@ class AnuncioInmobiliario:
     # --- Características del inmueble ---
     tipo_operacion: Optional[str] = None
     tipo_inmueble: Optional[str] = None
+    tipo_inmueble_original: Optional[str] = None
     area_m2: Optional[float] = None
     tipo_area: Optional[str] = None
     habitaciones: Optional[int] = None

@@ -45,6 +45,47 @@ def test_anuncio_con_campos_opcionales_ausentes():
     assert anuncio.tasa_id is None
 
 
+def test_anuncio_sin_url():
+    """Una fuente autorizada puede no publicar URL por anuncio."""
+    anuncio = AnuncioInmobiliario(
+        fuente="casasoasis",
+        id_fuente=_nuevo_id(),
+        url=None,
+        fecha_captura="2026-11-08",
+        estado_parseo="ok",
+    )
+
+    assert anuncio.url is None
+    assert anuncio.fecha_captura == "2026-11-08"
+
+
+def test_anuncio_conserva_tipo_inmueble_original():
+    """El tipo tal como aparece en la fuente se conserva sin normalizar."""
+    anuncio = AnuncioInmobiliario(
+        fuente="casasoasis",
+        id_fuente=_nuevo_id(),
+        url=None,
+        fecha_captura="2026-11-08",
+        tipo_inmueble="casa",
+        tipo_inmueble_original="Casa Independiente",
+    )
+
+    assert anuncio.tipo_inmueble == "casa"
+    assert anuncio.tipo_inmueble_original == "Casa Independiente"
+
+
+def test_tipo_inmueble_original_ausente_es_none():
+    """Si no se proporciona el tipo original, queda como None."""
+    anuncio = AnuncioInmobiliario(
+        fuente="revolico",
+        id_fuente=_nuevo_id(),
+        url="https://www.revolico.com/item/casa-456",
+        fecha_captura="2026-11-03T10:00:00Z",
+    )
+
+    assert anuncio.tipo_inmueble_original is None
+
+
 def test_anuncio_con_precio_y_moneda_originales():
     """Se puede crear un anuncio con precio y moneda originales."""
     anuncio = AnuncioInmobiliario(

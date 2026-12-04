@@ -396,6 +396,37 @@ def _quitar_tildes(texto):
     ).lower()
 
 
+def normalizar_municipio_canonico(valor):
+    """Resuelve un municipio contra la lista canónica de La Habana.
+
+    Limpia los espacios iniciales y finales, colapsa los espacios repetidos y
+    compara sin distinguir mayúsculas ni tildes. Reconoce el alias
+    ``Habana del Este`` como ``La Habana del Este``.
+
+    Devuelve el nombre canónico de ``MUNICIPIOS_LA_HABANA`` o ``None`` si el
+    valor está vacío, no es texto o no corresponde a ningún municipio. No
+    adivina ni corrige nombres desconocidos.
+
+    Esta función es independiente de ``normalizar_municipio``: no cambia el
+    comportamiento de esa función ni el de las fuentes que ya la utilizan.
+    """
+    if valor is None or not isinstance(valor, str):
+        return None
+
+    limpio = ' '.join(valor.split())
+
+    if not limpio:
+        return None
+
+    clave = _quitar_tildes(limpio)
+
+    # Alias habitual del municipio: el CSV usa "Habana del Este".
+    if clave == 'habana del este':
+        clave = 'la habana del este'
+
+    return MUNICIPIOS_LA_HABANA.get(clave)
+
+
 def identificar_municipio_en_texto(texto):
     """Busca un municipio de La Habana en un texto libre.
 

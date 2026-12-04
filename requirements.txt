@@ -4,3 +4,4 @@ lxml
 pandas
 matplotlib
 jupyter
+python-dotenv

@@ -49,8 +49,8 @@ ANUNCIO_EJEMPLO = {
     "total_count": 1789,
     "publisher": {
         "accountType": "private",
-        "name": "Persona Ficticia de Prueba",      # dato personal: no se recopila
-        "phone": "55500000",            # dato personal: no se recopila
+        "name": "Persona Ficticia de Prueba",  # dato ficticio: no se recopila
+        "phone": "55500000",                   # dato ficticio: no se recopila
         "isVerified": False,
         "slug": None,
         "avatarUrl": None,
@@ -85,8 +85,8 @@ ANUNCIO_EJEMPLO_APARTAMENTO = {
     "total_count": 1789,
     "publisher": {
         "accountType": "agency",
-        "name": "Agencia Ficticia de Prueba",   # dato personal: no se recopila
-        "phone": "55500001",          # dato personal: no se recopila
+        "name": "Agencia Ficticia de Prueba",  # dato ficticio: no se recopila
+        "phone": "55500001",                   # dato ficticio: no se recopila
         "isVerified": True,
         "slug": None,
         "avatarUrl": None,

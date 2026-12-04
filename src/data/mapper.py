@@ -17,7 +17,8 @@ from data.normalization import (
 )
 
 # Campos obligatorios del modelo que deben estar presentes en el diccionario.
-CAMPOS_OBLIGATORIOS = ("fuente", "id_fuente", "url", "fecha_captura")
+# `url` es opcional: algunas fuentes autorizadas no publican una URL por anuncio.
+CAMPOS_OBLIGATORIOS = ("fuente", "id_fuente", "fecha_captura")
 
 
 def crear_anuncio(datos):
@@ -38,7 +39,7 @@ def crear_anuncio(datos):
         # --- Trazabilidad y fuente ---
         fuente=datos["fuente"],
         id_fuente=datos["id_fuente"],
-        url=datos["url"],
+        url=datos.get("url"),
         fecha_captura=datos["fecha_captura"],
         fecha_publicacion=datos.get("fecha_publicacion"),
         fecha_actualizacion=datos.get("fecha_actualizacion"),
@@ -52,6 +53,7 @@ def crear_anuncio(datos):
         # --- Características del inmueble ---
         tipo_operacion=normalizar_tipo_operacion(datos.get("tipo_operacion")),
         tipo_inmueble=normalizar_tipo_inmueble(datos.get("tipo_inmueble")),
+        tipo_inmueble_original=datos.get("tipo_inmueble_original"),
         area_m2=datos.get("area_m2"),
         tipo_area=normalizar_tipo_area(datos.get("tipo_area")),
         habitaciones=datos.get("habitaciones"),

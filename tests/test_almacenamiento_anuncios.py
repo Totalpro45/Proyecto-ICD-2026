@@ -23,6 +23,7 @@ import os
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1677,6 +1678,375 @@ def test_guardar_captura_completa_gaos_predeterminados_sigue_funcionando():
         assert datos_crudos["url_fuente"] == "https://gaos.app/propiedades"
         assert datos_procesados["fuente"] == "gaos"
         assert datos_procesados["url_fuente"] == "https://gaos.app/propiedades"
+
+
+# --- Pruebas de integración de CasaOasis: fecha, tipo original y precio ---
+
+
+def _mapeador_casasoasis(dato, fecha_captura):
+    """Mapeador sintético que reproduce el contrato esperado de CasaOasis."""
+    return AnuncioInmobiliario(
+        fuente="casasoasis",
+        id_fuente=f"casasoasis:20261108-abc123:{dato.get('id')}",
+        url=None,
+        fecha_captura=fecha_captura,
+        tipo_inmueble="casa",
+        tipo_inmueble_original=dato.get("tipo"),
+        precio=dato.get("precio"),
+        moneda=dato.get("moneda"),
+    )
+
+
+def test_guardar_captura_conserva_fecha_captura_explicita():
+    """guardar_captura conserva la fecha recibida sin añadir hora."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        id_captura = guardar_captura(
+            CRUDOS_EJEMPLO,
+            ANUNCIOS_EJEMPLO,
+            ruta_crudo,
+            ruta_procesado,
+            fecha_captura="2026-11-08",
+        )
+
+        assert id_captura is not None
+
+        archivo_crudo = list(ruta_crudo.glob("gaos_crudo_*.json"))[0]
+        archivo_procesado = list(ruta_procesado.glob("gaos_procesado_*.json"))[0]
+
+        with open(archivo_crudo, encoding="utf-8") as f:
+            datos_crudos = json.load(f)
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    assert datos_crudos["fecha_captura"] == "2026-11-08"
+    assert datos_procesados["fecha_captura"] == "2026-11-08"
+    # No se añade hora ni zona horaria a la fecha.
+    assert "T" not in datos_crudos["fecha_captura"]
+    assert "T" not in datos_procesados["fecha_captura"]
+
+
+def test_guardar_captura_sin_fecha_usa_obtener_fecha_captura():
+    """Sin fecha explícita se mantiene el comportamiento anterior."""
+    fecha_fija = "2026-11-07T12:00:00Z"
+    original = almacenamiento.obtener_fecha_captura
+    almacenamiento.obtener_fecha_captura = lambda: fecha_fija
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_crudo = Path(tmpdir) / "crudo"
+            ruta_procesado = Path(tmpdir) / "procesado"
+
+            guardar_captura(CRUDOS_EJEMPLO, ANUNCIOS_EJEMPLO, ruta_crudo, ruta_procesado)
+
+            archivo_crudo = list(ruta_crudo.glob("gaos_crudo_*.json"))[0]
+            archivo_procesado = list(ruta_procesado.glob("gaos_procesado_*.json"))[0]
+
+            with open(archivo_crudo, encoding="utf-8") as f:
+                datos_crudos = json.load(f)
+            with open(archivo_procesado, encoding="utf-8") as f:
+                datos_procesados = json.load(f)
+    finally:
+        almacenamiento.obtener_fecha_captura = original
+
+    assert datos_crudos["fecha_captura"] == fecha_fija
+    assert datos_procesados["fecha_captura"] == fecha_fija
+
+
+def test_guardar_captura_completa_conserva_fecha_captura_explicita():
+    """guardar_captura_completa conserva la fecha y la transmite al mapeador."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD", "tipo": "Casa Independiente"}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "casasoasis" / "crudo"
+        ruta_procesado = Path(tmpdir) / "casasoasis" / "procesado"
+
+        id_captura = guardar_captura_completa(
+            crudos,
+            ruta_crudo=ruta_crudo,
+            ruta_procesado=ruta_procesado,
+            mapear_func=_mapeador_casasoasis,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+            fecha_captura="2026-11-08",
+        )
+
+        assert id_captura is not None
+
+        archivo_crudo = list(ruta_crudo.glob("casasoasis_crudo_*.json"))[0]
+        archivo_procesado = list(ruta_procesado.glob("casasoasis_procesado_*.json"))[0]
+
+        with open(archivo_crudo, encoding="utf-8") as f:
+            datos_crudos = json.load(f)
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    assert datos_crudos["fecha_captura"] == "2026-11-08"
+    assert datos_procesados["fecha_captura"] == "2026-11-08"
+    # El mapeador recibió la fecha explícita, no la fecha actual.
+    assert datos_procesados["datos"][0]["fecha_captura"] == "2026-11-08"
+    assert "T" not in datos_procesados["datos"][0]["fecha_captura"]
+
+
+def test_guardar_captura_completa_sin_fecha_usa_obtener_fecha_captura():
+    """Sin fecha explícita, guardar_captura_completa usa la fecha generada."""
+    fecha_fija = "2026-11-07T12:00:00Z"
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD"}]
+
+    original = almacenamiento.obtener_fecha_captura
+    almacenamiento.obtener_fecha_captura = lambda: fecha_fija
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_crudo = Path(tmpdir) / "casasoasis" / "crudo"
+            ruta_procesado = Path(tmpdir) / "casasoasis" / "procesado"
+
+            guardar_captura_completa(
+                crudos,
+                ruta_crudo=ruta_crudo,
+                ruta_procesado=ruta_procesado,
+                mapear_func=_mapeador_casasoasis,
+                prefijo_archivo="casasoasis",
+                fuente="casasoasis",
+            )
+
+            archivo_procesado = list(ruta_procesado.glob("casasoasis_procesado_*.json"))[0]
+            with open(archivo_procesado, encoding="utf-8") as f:
+                datos_procesados = json.load(f)
+    finally:
+        almacenamiento.obtener_fecha_captura = original
+
+    assert datos_procesados["fecha_captura"] == fecha_fija
+    assert datos_procesados["datos"][0]["fecha_captura"] == fecha_fija
+
+
+def test_guardar_captura_serializa_tipo_inmueble_original():
+    """guardar_captura conserva el tipo original junto al normalizado."""
+    anuncio = AnuncioInmobiliario(
+        fuente="casasoasis",
+        id_fuente="casasoasis:20261108-abc123:1",
+        url=None,
+        fecha_captura="2026-11-08",
+        tipo_inmueble="casa",
+        tipo_inmueble_original="Casa Independiente",
+        precio=50000,
+        moneda="USD",
+    )
+    crudos = [{"id": 1, "precio": 50000}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        guardar_captura(
+            crudos,
+            [anuncio],
+            ruta_crudo,
+            ruta_procesado,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+            fecha_captura="2026-11-08",
+        )
+
+        archivo_procesado = list(ruta_procesado.glob("casasoasis_procesado_*.json"))[0]
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    registro = datos_procesados["datos"][0]
+    assert registro["tipo_inmueble"] == "casa"
+    assert registro["tipo_inmueble_original"] == "Casa Independiente"
+
+
+def test_guardar_captura_completa_serializa_tipo_inmueble_original():
+    """guardar_captura_completa conserva el tipo original del mapeador."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD", "tipo": "Casa Independiente"}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        guardar_captura_completa(
+            crudos,
+            ruta_crudo=ruta_crudo,
+            ruta_procesado=ruta_procesado,
+            mapear_func=_mapeador_casasoasis,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+            fecha_captura="2026-11-08",
+        )
+
+        archivo_procesado = list(ruta_procesado.glob("casasoasis_procesado_*.json"))[0]
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    registro = datos_procesados["datos"][0]
+    assert registro["tipo_inmueble"] == "casa"
+    assert registro["tipo_inmueble_original"] == "Casa Independiente"
+
+
+def test_guardar_captura_tipo_inmueble_original_none_con_objeto_sin_atributo():
+    """Un objeto simulado antiguo sin el atributo se serializa como None."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        guardar_captura(CRUDOS_EJEMPLO, ANUNCIOS_EJEMPLO, ruta_crudo, ruta_procesado)
+
+        archivo_procesado = list(ruta_procesado.glob("gaos_procesado_*.json"))[0]
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    assert datos_procesados["datos"][0]["tipo_inmueble_original"] is None
+
+
+def test_campo_precio_crudo_casasoasis():
+    """CasaOasis declara su precio en el campo `precio`."""
+    assert almacenamiento.CAMPOS_PRECIO_CRUDO["casasoasis"] == "precio"
+    assert almacenamiento._campo_precio_crudo("casasoasis") == "precio"
+    assert almacenamiento._crudos_validos([{"precio": 50000}], "casasoasis") is True
+
+
+def test_validacion_casasoasis_acepta_precio_valido():
+    """Un crudo de CasaOasis con precio numérico sigue el flujo normal."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD"}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        id_captura = guardar_captura_completa(
+            crudos,
+            ruta_crudo=ruta_crudo,
+            ruta_procesado=ruta_procesado,
+            mapear_func=_mapeador_casasoasis,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+            fecha_captura="2026-11-08",
+        )
+
+        assert id_captura is not None
+        assert len(list(ruta_crudo.glob("casasoasis_crudo_*.json"))) == 1
+        assert len(list(ruta_procesado.glob("casasoasis_procesado_*.json"))) == 1
+
+        archivo_procesado = list(ruta_procesado.glob("casasoasis_procesado_*.json"))[0]
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    assert datos_procesados["datos"][0]["precio"] == 50000
+    assert datos_procesados["datos"][0]["moneda"] == "USD"
+
+
+@pytest.mark.parametrize("caso", ["ausente", "no_numerico"])
+def test_validacion_casasoasis_rechaza_precio_ausente_o_invalido(caso):
+    """CasaOasis rechaza un precio ausente o no numérico, como las demás fuentes."""
+    crudo = {"id": "co-1", "precio": 50000, "moneda": "USD"}
+    if caso == "ausente":
+        crudo.pop("precio")
+    else:
+        crudo["precio"] = "no es un número"
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        id_captura = guardar_captura_completa(
+            [crudo],
+            ruta_crudo=ruta_crudo,
+            ruta_procesado=ruta_procesado,
+            mapear_func=_mapeador_casasoasis,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+        )
+
+        assert id_captura is None
+        assert list(ruta_crudo.glob("casasoasis_crudo_*.json")) == []
+        assert list(ruta_procesado.glob("casasoasis_procesado_*.json")) == []
+
+
+# --- B42: procesamiento opcional antes de guardar ---
+
+
+def test_guardar_captura_completa_aplica_procesar_func():
+    """El procesador opcional anota los anuncios antes de serializarlos."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD"}]
+
+    def procesar(anuncios):
+        return [
+            replace(anuncio, notas_calidad="Anotado por el procesador")
+            for anuncio in anuncios
+        ]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        id_captura = guardar_captura_completa(
+            crudos,
+            ruta_crudo=ruta_crudo,
+            ruta_procesado=ruta_procesado,
+            mapear_func=_mapeador_casasoasis,
+            procesar_func=procesar,
+            prefijo_archivo="casasoasis",
+            fuente="casasoasis",
+            fecha_captura="2026-11-08",
+        )
+
+        assert id_captura is not None
+        archivo_procesado = list(
+            ruta_procesado.glob("casasoasis_procesado_*.json")
+        )[0]
+        with open(archivo_procesado, encoding="utf-8") as f:
+            datos_procesados = json.load(f)
+
+    assert datos_procesados["datos"][0]["notas_calidad"] == (
+        "Anotado por el procesador"
+    )
+
+
+def test_guardar_captura_completa_rechaza_procesar_func_con_longitud_distinta():
+    """Un procesador que descarta anuncios invalida la captura completa."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD"}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        with pytest.raises(ValueError, match="misma cantidad"):
+            guardar_captura_completa(
+                crudos,
+                ruta_crudo=ruta_crudo,
+                ruta_procesado=ruta_procesado,
+                mapear_func=_mapeador_casasoasis,
+                procesar_func=lambda anuncios: [],
+                prefijo_archivo="casasoasis",
+                fuente="casasoasis",
+            )
+
+        assert list(ruta_crudo.glob("casasoasis_crudo_*.json")) == []
+        assert list(ruta_procesado.glob("casasoasis_procesado_*.json")) == []
+
+
+def test_guardar_captura_completa_rechaza_procesar_func_con_tipo_invalido():
+    """Un procesador que devuelve otro tipo invalida la captura completa."""
+    crudos = [{"id": "co-1", "precio": 50000, "moneda": "USD"}]
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_crudo = Path(tmpdir) / "crudo"
+        ruta_procesado = Path(tmpdir) / "procesado"
+
+        with pytest.raises(ValueError, match="AnuncioInmobiliario"):
+            guardar_captura_completa(
+                crudos,
+                ruta_crudo=ruta_crudo,
+                ruta_procesado=ruta_procesado,
+                mapear_func=_mapeador_casasoasis,
+                procesar_func=lambda anuncios: [object()],
+                prefijo_archivo="casasoasis",
+                fuente="casasoasis",
+            )
+
+        assert list(ruta_crudo.glob("casasoasis_crudo_*.json")) == []
+        assert list(ruta_procesado.glob("casasoasis_procesado_*.json")) == []
 
 
 if __name__ == "__main__":

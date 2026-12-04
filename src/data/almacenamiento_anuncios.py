@@ -60,6 +60,7 @@ EXTENSION_TEMPORAL = ".tmp"
 CAMPOS_PRECIO_CRUDO = {
     "gaos": "dcprice",
     "revolico": "precio",
+    "casasoasis": "precio",
 }
 
 
@@ -196,6 +197,7 @@ def guardar_captura(
     prefijo_archivo: str = "gaos",
     fuente: str = "gaos",
     url_fuente: str = "https://gaos.app/propiedades",
+    fecha_captura: str | None = None,
 ) -> str:
     """Guarda las cotizaciones crudas de la API y las cotizaciones ya mapeadas
     al esquema común.
@@ -220,6 +222,9 @@ def guardar_captura(
         ruta_procesado: carpeta destino para los procesados (opcional).
         fuente: identificador de la fuente de datos (por defecto "gaos").
         url_fuente: URL de origen de los datos (por defecto "https://gaos.app/propiedades").
+        fecha_captura: fecha de la captura en formato ISO 8601. Si se omite,
+            se usa la fecha y hora actuales. Se conserva tal cual, sin añadir
+            hora ni zona horaria (por ejemplo, ``"2026-11-08"``).
 
     Returns:
         El id_captura asignado a esta ejecución.
@@ -228,7 +233,8 @@ def guardar_captura(
         OSError: si no se puede crear directorio ni escribir archivo.
     """
     id_captura = generar_id_captura()
-    fecha_captura = obtener_fecha_captura()
+    if fecha_captura is None:
+        fecha_captura = obtener_fecha_captura()
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
     # Construir el registro de crudos tal como llegan de la API, sin datos
@@ -261,6 +267,9 @@ def guardar_captura(
                 "direccion_texto": anuncio.direccion_texto,
                 "tipo_operacion": anuncio.tipo_operacion,
                 "tipo_inmueble": anuncio.tipo_inmueble,
+                "tipo_inmueble_original": getattr(
+                    anuncio, "tipo_inmueble_original", None
+                ),
                 "area_m2": anuncio.area_m2,
                 "tipo_area": anuncio.tipo_area,
                 "habitaciones": anuncio.habitaciones,
@@ -465,6 +474,8 @@ def guardar_captura_completa(
     prefijo_archivo: str = "gaos",
     fuente: str = "gaos",
     url_fuente: str = "https://gaos.app/propiedades",
+    fecha_captura: str | None = None,
+    procesar_func=None,
 ) -> str | None:
     """Guarda las cotizaciones crudas de la API y las mapea automáticamente
     al esquema común, guardando ambos archivos con el mismo id_captura.
@@ -492,6 +503,15 @@ def guardar_captura_completa(
             devolver un objeto ``AnuncioInmobiliario``. Si no se proporciona,
             se usa ``sources.gaos.mapear_anuncio``, que conoce las claves
             propias de GAOS (``vcaddress``, ``sdescription_eng``, etc.).
+        fecha_captura: fecha de la captura en formato ISO 8601. Si se omite,
+            se usa la fecha y hora actuales. Se conserva tal cual, sin añadir
+            hora ni zona horaria, y se transmite al mapeador (por ejemplo,
+            ``"2026-11-08"``).
+        procesar_func: función opcional que recibe la lista de anuncios ya
+            mapeados y devuelve la lista que se guardará (por ejemplo, para
+            anotar su calidad o marcar duplicados candidatos). Debe devolver
+            la misma cantidad de objetos ``AnuncioInmobiliario``. Si es
+            ``None``, no se aplica ningún procesamiento adicional.
 
     Returns:
         El id_captura asignado a esta ejecución, o None si los datos no son
@@ -500,14 +520,16 @@ def guardar_captura_completa(
     Raises:
         OSError: si no se puede crear directorio ni escribir archivo.
         ValueError: si el mapeador personalizado no devuelve un
-            ``AnuncioInmobiliario``.
+            ``AnuncioInmobiliario`` o si el procesador devuelve una lista
+            inválida.
     """
     # Rechazar datos inválidos antes de escribir algo
     if not _crudos_validos(crudos, fuente):
         return None
 
     id_captura = generar_id_captura()
-    fecha_captura = obtener_fecha_captura()
+    if fecha_captura is None:
+        fecha_captura = obtener_fecha_captura()
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
     # Mapear los datos crudos a objetos AnuncioInmobiliario. El mapeador por
@@ -528,6 +550,25 @@ def guardar_captura_completa(
                 f"pero devolvió {type(anuncio).__name__}"
             )
         anuncios.append(anuncio)
+
+    # Aplicar un procesamiento opcional sobre la lista ya mapeada. Es lo que
+    # permite anotar calidad o marcar duplicados antes de serializar, sin
+    # cambiar el comportamiento de las fuentes que no lo usan.
+    if procesar_func is not None:
+        anuncios = list(procesar_func(anuncios))
+
+        if len(anuncios) != len(crudos):
+            raise ValueError(
+                "El procesador debe devolver la misma cantidad de anuncios "
+                f"({len(anuncios)} != {len(crudos)})"
+            )
+
+        for anuncio in anuncios:
+            if not isinstance(anuncio, AnuncioInmobiliario):
+                raise ValueError(
+                    "El procesador debe devolver AnuncioInmobiliario, "
+                    f"pero devolvió {type(anuncio).__name__}"
+                )
 
     # Construir el registro de crudos tal como llegan de la API, sin datos
     # personales de contacto.
@@ -556,6 +597,9 @@ def guardar_captura_completa(
                 "direccion_texto": anuncio.direccion_texto,
                 "tipo_operacion": anuncio.tipo_operacion,
                 "tipo_inmueble": anuncio.tipo_inmueble,
+                "tipo_inmueble_original": getattr(
+                    anuncio, "tipo_inmueble_original", None
+                ),
                 "area_m2": anuncio.area_m2,
                 "tipo_area": anuncio.tipo_area,
                 "habitaciones": anuncio.habitaciones,
