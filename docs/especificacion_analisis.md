@@ -2,7 +2,7 @@
 
 **Proyecto:** ¿Es asequible el precio de la vivienda para el cubano promedio?
 **Caso de estudio:** La Habana
-**Estado:** borrador de planificación; incluye resultados del análisis exploratorio de precios sobre capturas reales de GAOS y Revolico.
+**Estado:** vigente; el plan se aplica sobre capturas reales de GAOS, Revolico y CasasOasis. Los resultados actuales están en el cuaderno narrativo.
 **Documento relacionado:** `docs/decisiones.md` (esquema de datos común y políticas).
 
 Este documento traduce las preguntas del proyecto en un **plan de análisis de
@@ -20,7 +20,7 @@ Convención de estado de cada variable:
 - **(esquema)**: ya definida en `docs/decisiones.md`.
 - **(derivado)**: se calcula a partir de campos del esquema.
 - **(externo)**: proviene de fuentes que el autor ya tiene (Resolución 14,
-  Anuario Estadístico de Cuba 2024, Decreto-Ley 17 de 2020, prensa). No forma
+  Anuario Estadístico de Cuba 2025, Decreto-Ley 17 de 2020, prensa). No forma
   parte del dataset de anuncios.
 - **(pendiente)**: requiere una decisión aún no tomada (ver `docs/decisiones.md`,
   sección 6, y la sección 9 de este documento).
@@ -54,11 +54,11 @@ Convención de estado de cada variable:
 
 | Insumo | Estado | Comentario |
 |---|---|---|
-| Tabla de tasas de cambio (fuente y fecha) | (disponible) | Historial implementado en `data/raw/exchange_rates/historial_tasas.json` con elTOQUE y BCC. Falta elegir la tasa de referencia del análisis (`docs/decisiones.md` §6.1); por eso `precio_usd` y `precio_m2_usd` siguen `null` en el unificado actual. |
+| Tabla de tasas de cambio (fuente y fecha) | (disponible) | Historial implementado en `data/raw/exchange_rates/historial_tasas.json` con elTOQUE y BCC. No se elige una única tasa de referencia (`docs/decisiones.md` §6.1): el cuaderno narrativo presenta elTOQUE y BCC por separado, como dos escenarios, y por eso `precio_usd` y `precio_m2_usd` siguen `null` en el unificado actual. |
 | Salario mínimo legal | (externo) | 3.210 CUP mensuales (Resolución 14/2026, Gaceta Oficial Ordinaria n.º 60 de 2026, vigente desde el 1/7/2026). Es el referente que usa el análisis actual; no proviene de los anuncios. |
 | Escalas salariales y pagos adicionales | (externo) | Resolución 15/2026 y resoluciones sectoriales; archivos en `data/reference/salarios/` (`escala_general.csv`, `cargos_sectoriales.csv`, `pagos_adicionales.csv`). Están disponibles, pero el análisis actual no los utiliza: mapearlos a los anuncios requeriría un oficio que los anuncios no tienen. |
 | Salario medio nacional | (no disponible) | No hay una fuente documentada en las fuentes consultadas. El análisis no lo utiliza; la Resolución 14/2026 se usa para el salario mínimo, no como fuente de salario medio. |
-| Series demográficas 2011–2024 | (externo) | Anuario Estadístico de Cuba 2024. |
+| Series demográficas 2012-2025 | (externo) | Anuario Estadístico de Cuba 2025. |
 | Contexto monetario (Decreto-Ley 17 de 2020) | (externo) | Contexto interpretativo, no una variable del dataset. |
 | Lista canónica de municipios de La Habana | (pendiente) | `docs/decisiones.md` §6.3. Necesaria para agrupar por municipio. |
 | Criterio de `area_m2` (total / construcción / parcela) | (pendiente) | `docs/decisiones.md` §6.4. Afecta el precio por m². |
@@ -275,14 +275,14 @@ temporal con `fecha_captura`.
 
 ---
 
-## 7. Limitaciones para relacionar precios actuales con la demografía 2011–2024
+## 7. Limitaciones para relacionar precios actuales con la demografía 2012-2025
 
 Esta sección fija los límites de lo que se puede afirmar al poner en relación los
 precios de los anuncios con las series demográficas (Anuario Estadístico de Cuba
-2024):
+2025):
 
 1. **Desajuste temporal:** los anuncios son una **instantánea actual**; las
-   series demográficas son **anuales y retrospectivas** (2011–2024). No hay
+   series demográficas son **anuales y retrospectivas** (2012-2025). No hay
    precios históricos comparables en el dataset.
 2. **Desajuste de resolución:** la demografía suele ser agregada (provincia o
    país); los anuncios son individuales. No hay correspondencia fina entre ambos.
@@ -376,6 +376,11 @@ interpretar resultados.
 
 Recogidas también en `docs/decisiones.md` §6; se listan aquí por su impacto en el
 análisis:
+
+> **Nota de estado (2026-12-03).** Esta lista es el plan original. En el cuaderno
+> narrativo, el punto 1 se resolvió presentando elTOQUE y BCC por separado (dos
+> escenarios, sin promedio) y el punto 2 con el salario mínimo legal. Los demás
+> puntos siguen como limitaciones declaradas.
 
 1. **Tasa de referencia del análisis** a USD (oficial, informal o ambas por
    separado) y su fecha de vigencia: el historial de elTOQUE y BCC está

@@ -1,9 +1,16 @@
 # ¿Es asequible el precio de la vivienda para el cubano promedio?
 ## Estudio de caso: La Habana
 
-**Proyecto académico — Introducción a la Ciencia de Datos (ICD 2026)**
+**Proyecto académico - Introducción a la Ciencia de Datos (ICD 2026)**
 
 ---
+
+> **Nota de estado (2026-12-03).** Este documento es una versión anterior del
+> informe: se basa en 307 anuncios de GAOS y Revolico y en las tasas del
+> 16/11/2026. La versión vigente para la entrega es el cuaderno
+> `notebooks/analisis_vivienda_narrativo.ipynb`, que usa la base protegida de
+> tres fuentes (1 290 anuncios) y las tasas del 30/11/2026. Se conserva como
+> registro del desarrollo; sus cifras no deben citarse como resultados finales.
 
 ### 1. Introducción
 

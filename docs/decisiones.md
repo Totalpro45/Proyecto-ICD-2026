@@ -4,16 +4,16 @@
 **Caso de estudio:** La Habana
 **Fuentes iniciales:** Revolico, GAOS, Mambbu, CasasOasis
 **Fuentes candidatas a extracción:** Revolico, GAOS y Mambbu (sujetas a verificar
-condiciones de acceso y uso). **CasasOasis:** datos disponibles, pero su
-integración aún no está implementada; se abordará después de la reestructuración
-y corrección de errores del proyecto.
-**Estado:** borrador; recoge decisiones de diseño y criterios, algunos ya
-aplicados en componentes implementados (extractores de GAOS y Revolico,
-almacenamiento y unificación de capturas de anuncios, y consulta y registro de
-tasas de cambio). No describe por completo la implementación ni el estado final
-del proyecto: quedan aspectos pendientes y limitaciones documentadas, como la
-autorización de Mambbu, la integración de CasasOasis y las restricciones de
-acceso de los portales.
+condiciones de acceso y uso). **CasasOasis:** integrada mediante el lector de su
+CSV exportado (`src/sources/casaoasis.py`); sus datos se mantienen fuera del
+repositorio.
+**Estado:** vigente; recoge decisiones de diseño y criterios, ya
+aplicados en componentes implementados (extractores de GAOS, Revolico y
+CasasOasis, almacenamiento y unificación de capturas de anuncios, y consulta y
+registro de tasas de cambio). No describe por completo la implementación ni el
+estado final del proyecto: quedan aspectos pendientes y limitaciones
+documentadas, como la autorización de Mambbu y las restricciones de acceso de
+los portales.
 
 Este documento define el **esquema de datos común** al que se transformarán los
 anuncios de las fuentes, junto con las políticas de moneda, datos personales,
@@ -384,9 +384,8 @@ observado, pendiente de confirmar.
 - **Decisión de la inspección preliminar:** quedó **fuera de la extracción
   automatizada** mientras no existiera autorización expresa. No se accedió a su
   catálogo durante la inspección.
-- **Situación actual:** sus datos están disponibles, pero su integración aún no
-  está implementada; se realizará después de la reestructuración y corrección de
-  errores del proyecto.
+- **Situación actual:** integrada mediante el lector de su CSV exportado
+  (`src/sources/casaoasis.py`); los datos se mantienen fuera del repositorio.
 
 ### 8.5 URLs consultadas
 
@@ -412,7 +411,7 @@ observado, pendiente de confirmar.
 | Revolico | id numérico en `/item/<slug>-<id>` | `?page=N` [V] | Extractor implementado (`src/sources/revolico.py`); acceso restringido (HTTP 403 el 2026-11-04) y sin autorización legal demostrada |
 | GAOS | UUID en `/properties/<uuid>` | No verificada | Extractor implementado (`src/sources/gaos.py`); acceso restringido (HTTP 429 el 2026-11-04) y sin autorización legal demostrada |
 | Mambbu | slug en `/propiedades/<slug>` | "Cargar más" [V] | HTTP 200 en acceso (2026-11-04), pero términos prohíben extracción automatizada sin autorización; implementación pendiente de autorización |
-| CasasOasis | No inspeccionado | No aplica | Inspección: excluida. Actual: datos disponibles; integración pendiente |
+| CasasOasis | No inspeccionado | No aplica | Inspección: excluida. Actual: integrada mediante lector de CSV (`src/sources/casaoasis.py`); datos fuera del repositorio |
 
 > **Nota sobre la identificación de municipios:** la función de identificación
 > de municipios a partir de texto libre (`src/data/normalization.py`) tiene
@@ -470,8 +469,8 @@ observado, pendiente de confirmar.
   Mambbu sigue pendiente de autorización. En los tres casos deben revisarse las
   condiciones de acceso y uso, y la existencia de un extractor **no** demuestra
   autorización legal.
-- **CasasOasis:** datos disponibles; integración aún no implementada, prevista
-  después de la reestructuración y corrección de errores del proyecto.
+- **CasasOasis:** integrada mediante el lector de su CSV exportado
+  (`src/sources/casaoasis.py`); los datos se mantienen fuera del repositorio.
 - **Resultado de pruebas de acceso (2026-11-04):**
   - **Revolico:** HTTP 403. No se obtuvo HTML ni se pudo inspeccionar
     `__NEXT_DATA__`.
@@ -733,8 +732,8 @@ informales no se mezclan. Cada conversión se rastrea mediante `tasa_id` (ver
 
 - **Tasa de referencia definitiva** para los análisis. No se decide aquí.
 - **Triangulación** entre monedas. No se implementa por ahora.
-- **Relación precios-salarios:** se abordará en la fase de análisis, siempre que
-  existan datos y referencias cambiarias suficientemente justificables.
+- **Relación precios-salarios:** implementada en el cuaderno narrativo con el
+  salario mínimo y dos escenarios de tasa; no se usa un salario medio.
 - **Criterios concretos de sospecha**, hora exacta de la actualización y
   crecimiento del archivo (ver sección 6 y `docs/sistema_tasas_cambio.md` §17).
 
@@ -783,6 +782,11 @@ informales no se mezclan. Cada conversión se rastrea mediante `tasa_id` (ver
   11.6 (consultas) y 13.1 (escritura atómica de capturas) para que describan el
   comportamiento implementado. Se elimina el «Registro de cambios» vacío que
   duplicaba el de la sección 12.
+- 2026-12-03: se completa la integración de CasasOasis mediante el lector de su
+  CSV exportado (`src/sources/casaoasis.py`). El cuaderno narrativo
+  (`notebooks/analisis_vivienda_narrativo.ipynb`) trabaja con la base protegida
+  de tres fuentes. Las secciones 8.4 y 10 conservan el resultado de la
+  inspección de 2026-11-04 y actualizan su nota de situación actual.
 
 ---
 
@@ -826,19 +830,22 @@ eliminan si esta falla.
 
 ### 13.2 Unificación de capturas
 
-El módulo `src/data/unificacion.py` combina los archivos **procesados** de GAOS y
-Revolico en un único archivo JSON, sin modificar los archivos originales.
+El módulo `src/data/unificacion.py` combina los archivos **procesados** de GAOS,
+Revolico y CasasOasis en un único archivo JSON, sin modificar los archivos
+originales.
 
 **Características:**
 
 - Recibe la ruta del archivo procesado de cada fuente; no lee los crudos.
 - Añade el campo `fuente` a cada anuncio para identificar su procedencia
-  (`gaos` o `revolico`).
+  (`gaos`, `revolico` o `casaoasis`).
 - Para Revolico, reclasifica `tipo_inmueble` a partir del `titulo` con
   `_clasificar_tipo_inmueble` (`casa`, `apartamento`, `indeterminado`,
   `no_vivienda`). No vuelve a ejecutar `mapear_anuncio_revolico`: el mapeo al
   esquema común ya se hizo al guardar la captura procesada.
 - Para GAOS, conserva los campos procesados y solo añade `fuente: "gaos"`.
+- Para CasasOasis, conserva los campos procesados y añade `fuente: "casaoasis"`;
+  exige que la captura procesada y la salida estén fuera del repositorio.
 - Genera un `id_captura` único para la captura unificada y un envoltorio con
   `fuente: "multifuente"` y `url_fuente: null`.
 - Registra en `capturas_origen` los metadatos de cada captura de origen
@@ -848,8 +855,9 @@ Revolico en un único archivo JSON, sin modificar los archivos originales.
   de GAOS y que en el archivo unificado se corrige a Revolico.
 
 **Resultado:** un archivo JSON con todos los anuncios unificados, donde cada
-registro conserva su `fuente` (`gaos` o `revolico`) y su `id_fuente` original,
-permitiendo distinguir claramente la procedencia de cada anuncio.
+registro conserva su `fuente` (`gaos`, `revolico` o `casaoasis`) y su
+`id_fuente` original, permitiendo distinguir claramente la procedencia de cada
+anuncio.
 
 ### 13.3 Metadatos de fuente
 
@@ -867,13 +875,13 @@ como están.
 
 ### 14.1 Procedencia y naturaleza de los datos
 
-Los datos salariales utilizados en este proyecto provienen del documento
-`salarios_cuba_gaceta_2026.pdf`, que es una **estructuración secundaria**
-realizada a partir de la Gaceta Oficial Ordinaria No. 60 (Resoluciones
-12/2026 a 26/2026). No es la publicación original de las Resoluciones, por lo
-que los valores aquí registrados deben considerarse **referencia secundaria**
-y requieren contraste con las Resoluciones originales para cualquier uso
-jurídico o definitivo.
+Los datos salariales utilizados en este proyecto se estructuran en los tres CSV
+de `data/reference/salarios/` a partir de la Gaceta Oficial Ordinaria No. 60
+(Resoluciones 12/2026 a 26/2026), disponible en
+`docs/referencias/GOC-2026-392-O60.pdf`. Los CSV son una **estructuración
+secundaria**: no son la publicación original de las Resoluciones, por lo que
+los valores deben considerarse **referencia secundaria** y requieren contraste
+con las Resoluciones originales para cualquier uso jurídico o definitivo.
 
 Todos los salarios están expresados en Pesos Cubanos (CUP).
 
