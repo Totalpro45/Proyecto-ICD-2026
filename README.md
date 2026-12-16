@@ -31,7 +31,7 @@ El análisis integra **tres fuentes**:
 
 - **GAOS** — extracción implementada (`src/sources/gaos.py`); 200 anuncios en la base actual.
 - **Revolico** — extracción implementada (`src/sources/revolico.py`); 107 anuncios.
-- **CasasOasis** — lector del CSV exportado implementado (`src/sources/casaoasis.py`); 983 anuncios. El CSV original y la base protegida se mantienen **fuera del repositorio**.
+- **CasasOasis** — lector del CSV exportado implementado (`src/sources/casaoasis.py`); 983 anuncios. Sitio web oficial: https://casasoasis.com/es. Los anuncios de venta de viviendas en La Habana se extrajeron el 8 de noviembre de 2026 y los datos fueron facilitados para uso académico. El CSV original y la base protegida se mantienen **fuera del repositorio**.
 - **Mambbu** — no integrada: sus términos de uso prohíben la extracción automatizada sin autorización (ver `docs/decisiones.md` §8.3 y §10).
 
 Cada portal se transforma a un **esquema de datos común** que permite
@@ -260,6 +260,15 @@ Get-FileHash .\unificado\unificado_protegido_3fuentes_20261129.json -Algorithm S
 La huella esperada para el archivo auditado (`..._20261129.json`) es
 `f632a481769440da31007875e652278b5af72dec188d46614eedbb7fd8857fea`. Ni el CSV
 original ni la base protegida deben copiarse al repositorio.
+
+## Consulta visual del análisis
+
+El cuaderno definitivo
+([`notebooks/analisis_vivienda_narrativo.ipynb`](notebooks/analisis_vivienda_narrativo.ipynb))
+está incluido en el repositorio. Su ejecución completa requiere la base de datos
+original, que permanece fuera del repositorio por motivos de protección. La
+carpeta [`imagenes/`](imagenes/) contiene capturas del cuaderno como alternativa
+para consultar visualmente el análisis, sus tablas y visualizaciones.
 
 ## Uso
 
